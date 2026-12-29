@@ -1,192 +1,199 @@
-Simple CTF
+# Simple CTF
 
-Beginner level ctf
+<div align="center">
+  <img src="./assets/simple-ctf-banner.svg" alt="Simple CTF" />
+</div>
 
-This is a beginner level ctf that focuses on the simple pentesting style
-engagement. It starts with show how important it is to enumerate
-information before deciding which tactic to use in case of a real
-pentesting scope.
+**Difficulty:** Beginner
 
-Questions:
+This beginner-level CTF focuses on a simple penetration-testing workflow.
+It demonstrates why enumerating information before choosing an attack
+method is important during a real pentesting engagement.
 
-How many services are running under port 1000?
+---
 
-Answer: 2
+## Questions
 
-After running a NMAP command with flags -sV (shows the services that use
-the open port) and -sC which tells NMAP to also use --script=default.
-Such as:
+### 1. How many services are running under port 1000?
+
+> **Answer: 2**
+
+I ran Nmap with `-sV` to identify services and versions, and `-sC` to run
+Nmap's default scripts.
+
+```bash
+nmap -sV -sC <IP_ADDRESS>
+```
+
+The default scripts can provide:
 
 - Service banners and version details
-
 - HTTP page titles and common web paths
-
 - SSH host keys and supported algorithms
-
 - SMB and SMTP details
+- Basic vulnerability hints
 
-- Basic vulnerability hints for some services
+I found three entries in the scan, including port 2222:
 
-In this case, we got 2 open ports:
+| Port | Service |
+| ---: | --- |
+| 21 | VSFTPD 3.0.3 |
+| 80 | Apache HTTPD 2.4.18 |
+| 2222 | OpenSSH 7.2p2 |
 
-1.  21 Vsftpd 3.0.3
+The port 2222 result would be important later.
 
-2.  80 Apache httpd 2.4.18
+![Nmap service scan](./assets/media/image1.png)
 
-3.  2222 Openssh 7.2p2 (consume port number, which would be important
-    later).
+### 2. What is running on the higher port?
 
-<img src="./assets/media/image1.png"
-style="width:3.78339in;height:3.00584in" />
+> **Answer: SSH**
 
-What is running on the higher port?
+Port 2222 is a custom OpenSSH port, so it must be accessed using an SSH
+connection.
 
-Answer: ssh
+### 3. What CVE is used against the application?
 
-As we’ve seen before, port 2222 is a costume OpenSSH port which mean
-that to use it, you’ll need to a ssh connection.
+> **Answer: CVE-2019-9053**
 
-What's the CVE you're using against the application?
+The first script I tried was Nmap's `vuln` category:
 
-Answer: CVE-2019-9053
+```bash
+nmap --script=vuln <IP_ADDRESS>
+```
 
-This question was tricky for me because I was looking for this CVE using
-a script on NMAP called --script=vuln, but ended up with a very long
-list of CVE’s that non of them matched what i was looking for. So, I
-opened the web page to look for clues.
+It produced a long list of CVEs, none of which matched what I was looking
+for. I therefore opened the web application and looked for clues.
 
-Because I knew port 80 was open, I used http://IP_ADDRESS to access the
-webpage.
+Because port 80 was open, I visited:
 
-The website is self didn’t have any new information, so I looked for any
-hidden pages that might hold the information I was looking for. For that
-I used Gobuster (There is also Dirbuster of FFuf which are very good ).
+```text
+http://<IP_ADDRESS>
+```
 
-<img src="./assets/media/image2.png"
-style="width:6.26806in;height:3.72153in" />
+The main page did not contain useful information, so I searched for hidden
+paths with Gobuster. DirBuster and FFUF are also useful alternatives.
 
-As can be seen, I found a subdomain called /simple, and I investigated.
+```bash
+gobuster dir -u http://<IP_ADDRESS> -w <WORDLIST>
+```
 
-<img src="./assets/media/image3.png"
-style="width:6.26806in;height:2.89236in" />
+![Gobuster directory scan](./assets/media/image2.png)
 
-This is a new web page, with new information. I wanted to know what is
-CMS. I looked online and asked ai to give me more information, and I get
-the suggestion to use searchsploit "CMS Made Simple" to find the CVE I
-was after.
+The scan found a `/simple` path.
 
-I looked without the version, and I got a lot of results, but I looked
-at the website and found a specific version. Which helped me narrow down
-the results.
+![CMS Made Simple page](./assets/media/image3.png)
 
-<img src="./assets/media/image4.png"
-style="width:3.02126in;height:0.573in" />
+The new page identified the CMS. I searched for information about
+`CMS Made Simple` and used SearchSploit to find relevant exploits:
 
-<img src="./assets/media/image5.png"
-style="width:6.26806in;height:0.93958in" />
+```bash
+searchsploit "CMS Made Simple"
+```
 
-And I found the CVE
+Searching without a version produced too many results. The website displayed
+the CMS version, which let me narrow the search.
 
-<img src="./assets/media/image6.png"
-style="width:3.83645in;height:1.97731in" />
+![CMS version information](./assets/media/image4.png)
 
-What's the password?
+![SearchSploit results](./assets/media/image5.png)
 
-Answer: secret
+![CVE result](./assets/media/image6.png)
 
-To answer the next part, I needed to find more information about the web
-page. But not just general information, I needed a username. So, after
-learning this web page was vulnerable to this attack, looked inline and
-found it on the NIST page.
+### 4. What is the password?
 
-<img src="./assets/media/image7.png"
-style="width:6.26806in;height:0.84931in" />
+> **Answer: secret**
 
-<img src="./assets/media/image8.png"
-style="width:6.26806in;height:2.52083in" />
+The exploit requires a username as well as the target information. I
+consulted the NIST page and reviewed the vulnerable application's source
+code for the username.
 
-I downloaded the exploit (WARNING: only do this on a dedicated Vm or
-system, never run exploits on your own system).
+![NIST information](./assets/media/image7.png)
 
-I first gave the file execution permissions with :
+![Exploit information](./assets/media/image8.png)
 
-Chmod +x file.py
+I downloaded the exploit from the reference page. Only run exploits on an
+authorized testing VM or system.
 
-There was an issue using the exploit, because it was written in Python2,
-and the THM attackbox had Python3, I had to convert it to Python3 and
-only than it worked. The way it runs is cool to watch.
+I gave the exploit file execute permissions:
 
-By running this exploit, I was able to find a username. Which means I
-can try and brute force my way to a working password. Just like in the
-picture, I already had a hash. So, I had two options, try using commands
-like john the ripper to hopefully “crack” this password or use hydra to
-find a match by testing many passwords at once.
+```bash
+chmod +x file.py
+```
 
-<img src="./assets/media/image9.png"
-style="width:5.0007in;height:0.8647in" />
+The exploit was written in Python 2, while the TryHackMe attack box used
+Python 3. After converting it to Python 3, it ran successfully.
 
-I tried using John, but it took a long time, so I switched to Hydra. And
-was able to find the password.
+The exploit returned a username and a password hash. I could crack the hash
+with John the Ripper or test password candidates with Hydra.
 
-<img src="./assets/media/image10.png"
-style="width:6.26806in;height:2.45764in" />
+![Username and hash](./assets/media/image9.png)
 
-Where can you login with the details obtained?
+John the Ripper took too long, so I switched to Hydra and found the password.
 
-Answer: ssh
+![Hydra password result](./assets/media/image10.png)
 
-We already know that from enumerating with NMAP, we saw that port 2222
-was open with service for SSH connection.
+### 5. Where can you log in with the obtained details?
 
-What's the user flag?
+> **Answer: SSH**
 
-Answer: redacted.
+The Nmap scan had already shown that port 2222 offered an SSH service.
 
-Now we had to take all the information gathered and use it to find the
-flag. We know that we have access through SSh, with a username and
-password. So, let’s test them.
+### 6. What is the user flag?
 
-<img src="./assets/media/image11.png"
-style="width:6.26806in;height:2.52014in" />
+> **Answer: redacted**
 
-We have access to the user interface. Now, we need to find the flag.
+With the username and password, I connected to the target over SSH:
 
-<img src="./assets/media/image12.png"
-style="width:3.65676in;height:1.08348in" />
+```bash
+ssh -p 2222 <USERNAME>@<IP_ADDRESS>
+```
 
-Is there any other user in the home directory? What's its name?
+![SSH login](./assets/media/image11.png)
 
-Answer: sunbath
+I had access to the user shell and began searching for the user flag.
 
-<img src="./assets/media/image13.png"
-style="width:1.58355in;height:1.16683in" />
+![User directory](./assets/media/image12.png)
 
-What can you leverage to spawn a privileged shell?
+### 7. Is there another user in the home directory? What is the name?
 
-Answer: vim
+> **Answer: sunbath**
 
-<img src="./assets/media/image14.png"
-style="width:5.20906in;height:0.7501in" />
+![Home directory contents](./assets/media/image13.png)
 
-What's the root flag?
+### 8. What can you leverage to spawn a privileged shell?
 
-Answer: redacted.
+> **Answer: vim**
 
-This command is kind of glitchy, it worked but I had to really test it a
-few times before figuring out how to make it do the privilege escalation
-properly. But to verify that I was actually root, i used whoami and was
-root.
+![Privilege escalation method](./assets/media/image14.png)
 
-<img src="./assets/media/image15.png"
-style="width:5.46951in;height:1.59397in" />
+### 9. What is the root flag?
 
-To locate the root flag I used the command
+> **Answer: redacted**
 
-Find / -name root.txt 2/dev/null
+The privilege escalation command was initially unreliable, so I tested it
+several times before getting it right. I verified the elevated shell with:
 
-<img src="./assets/media/image16.png"
-style="width:3.55258in;height:1.69815in" />
+```bash
+whoami
+```
 
-This CTF is a good example for the process of gathering information and
-using that information to gain access and have an RCE on unauthorised
-access.
+The output confirmed that I was root.
+
+![Root shell verification](./assets/media/image15.png)
+
+To locate the root flag:
+
+```bash
+find / -name root.txt 2>/dev/null
+```
+
+![Root flag location](./assets/media/image16.png)
+
+---
+
+## Summary
+
+This CTF demonstrates a complete workflow: gathering service information,
+finding an exposed web application, identifying a vulnerable CMS, exploiting
+it, recovering credentials, gaining SSH access, and escalating privileges.
